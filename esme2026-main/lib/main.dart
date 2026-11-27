@@ -2,6 +2,7 @@ import 'package:esme26/data/repositories/user_repository.dart';
 import 'package:esme26/ui/widgets/admin_dashboard_widget.dart';
 import 'package:esme26/ui/widgets/login_form_widget.dart';
 import 'package:esme26/ui/widgets/onboarding_form_widget.dart';
+import 'package:esme26/ui/widgets/operator_home_widget.dart';
 import 'package:esme26/ui/widgets/welcome_widget.dart';
 import 'package:esme26/data/models/user.dart';
 import 'package:flutter/material.dart';
@@ -162,24 +163,7 @@ class _MyHomePageState extends State<MyHomePage> {
       );
     }
 
-    // ----- Interface utilisateur (à construire) -----
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(appName),
-        actions: [
-          IconButton(
-            tooltip: 'Se déconnecter',
-            icon: const Icon(Icons.logout),
-            onPressed: _logout,
-          ),
-        ],
-      ),
-      body: Center(
-        child: Text(
-          'Bienvenue ${user!.firstName} ${user!.lastName}',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-      ),
-    );
+    // ----- Interface opérateur -----
+    return OperatorHomeWidget(user: user!, onLogout: _logout);
   }
 }
