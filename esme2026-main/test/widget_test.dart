@@ -34,7 +34,24 @@ void main() {
 
       final logged = await repo.login('ADA@exemple.fr ', 'motdepasse1');
       expect(logged?.firstName, 'Ada');
-      expect(logged?.adress.city, 'Paris');
+      expect(logged?.adress?.city, 'Paris');
+    });
+
+    test('crée un compte sans adresse', () async {
+      final repo = await UserRepository.open();
+      final user = User(
+        firstName: 'Alan',
+        lastName: 'Turing',
+        email: 'alan@exemple.fr',
+        birthDateInMillisFromEpoch:
+            DateTime(1990, 6, 23).millisecondsSinceEpoch,
+      );
+      expect(await repo.register(user, 'motdepasse1'), isTrue);
+      await repo.logout();
+
+      final logged = await repo.login('alan@exemple.fr', 'motdepasse1');
+      expect(logged?.firstName, 'Alan');
+      expect(logged?.adress, isNull);
     });
 
     test('refuse un mauvais mot de passe', () async {
@@ -107,7 +124,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Merci de corriger les champs en rouge'), findsOneWidget);
-      expect(find.text('Pays obligatoire'), findsOneWidget);
+      expect(find.text('Mot de passe obligatoire'), findsOneWidget);
       expect(repo.allUsers(), isEmpty);
     });
 

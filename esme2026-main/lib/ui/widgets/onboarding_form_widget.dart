@@ -1,4 +1,3 @@
-import 'package:esme26/data/models/adress.dart';
 import 'package:esme26/data/models/user.dart';
 import 'package:flutter/material.dart';
 
@@ -17,10 +16,6 @@ class _OnboardingFormWidgetState extends State<OnboardingFormWidget> {
   TextEditingController lastNameController = TextEditingController();
   TextEditingController emailController = TextEditingController();
   TextEditingController birthDateController = TextEditingController();
-  TextEditingController streetController = TextEditingController();
-  TextEditingController cityController = TextEditingController();
-  TextEditingController postalCodeController = TextEditingController();
-  TextEditingController countryController = TextEditingController();
   TextEditingController passwordController = TextEditingController();
   TextEditingController confirmPasswordController = TextEditingController();
 
@@ -35,10 +30,6 @@ class _OnboardingFormWidgetState extends State<OnboardingFormWidget> {
     lastNameController.dispose();
     emailController.dispose();
     birthDateController.dispose();
-    streetController.dispose();
-    cityController.dispose();
-    postalCodeController.dispose();
-    countryController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
     super.dispose();
@@ -106,15 +97,6 @@ class _OnboardingFormWidgetState extends State<OnboardingFormWidget> {
     return null;
   }
 
-  String? _validatePostalCode(String? value) {
-    final requiredError = _required(value, 'Code postal');
-    if (requiredError != null) return requiredError;
-    if (!RegExp(r'^[0-9A-Za-z -]{3,10}$').hasMatch(value!.trim())) {
-      return 'Code postal invalide';
-    }
-    return null;
-  }
-
   String? _validatePassword(String? value) {
     if (value == null || value.isEmpty) return 'Mot de passe obligatoire';
     if (value.length < 8) return '8 caractères minimum';
@@ -139,18 +121,10 @@ class _OnboardingFormWidgetState extends State<OnboardingFormWidget> {
       return;
     }
 
-    Adress adress = Adress(
-      street: streetController.text.trim(),
-      city: cityController.text.trim(),
-      postalCode: postalCodeController.text.trim(),
-      country: countryController.text.trim(),
-    );
-
     widget.userCallback(User(
       firstName: firstNameController.text.trim(),
       lastName: lastNameController.text.trim(),
       email: emailController.text.trim(),
-      adress: adress,
       birthDateInMillisFromEpoch: _birthDate!.millisecondsSinceEpoch,
     ), passwordController.text);
   }
@@ -284,57 +258,9 @@ class _OnboardingFormWidgetState extends State<OnboardingFormWidget> {
               obscureText: _obscurePassword,
               decoration: _decoration(
                   'Confirmer le mot de passe', Icons.password),
-              textInputAction: TextInputAction.next,
-              validator: _validateConfirmPassword,
-            ),
-          ]),
-
-          _section('Adresse', Icons.home_outlined, [
-            TextFormField(
-              controller: streetController,
-              decoration: _decoration('Rue', Icons.signpost_outlined),
-              keyboardType: TextInputType.streetAddress,
-              textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.streetAddressLine1],
-              validator: (v) => _required(v, 'Rue'),
-            ),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  flex: 2,
-                  child: TextFormField(
-                    controller: postalCodeController,
-                    decoration:
-                        _decoration('Code postal', Icons.markunread_mailbox_outlined),
-                    keyboardType: TextInputType.number,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.postalCode],
-                    validator: _validatePostalCode,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  flex: 3,
-                  child: TextFormField(
-                    controller: cityController,
-                    decoration: _decoration('Ville', Icons.location_city_outlined),
-                    textCapitalization: TextCapitalization.words,
-                    textInputAction: TextInputAction.next,
-                    autofillHints: const [AutofillHints.addressCity],
-                    validator: (v) => _required(v, 'Ville'),
-                  ),
-                ),
-              ],
-            ),
-            TextFormField(
-              controller: countryController,
-              decoration: _decoration('Pays', Icons.public),
-              textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.done,
-              autofillHints: const [AutofillHints.countryName],
               onFieldSubmitted: (_) => _submit(),
-              validator: (v) => _required(v, 'Pays'),
+              validator: _validateConfirmPassword,
             ),
           ]),
 
