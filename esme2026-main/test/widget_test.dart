@@ -7,6 +7,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:esme26/main.dart';
 
+/// Mot de passe admin, jamais écrit dans le code. À fournir au lancement :
+///   flutter test --dart-define=ADMIN_PASSWORD=...
+/// Sans lui, les tests qui ont besoin du mot de passe admin sont ignorés.
+const adminPassword = String.fromEnvironment('ADMIN_PASSWORD');
+const skipAdmin = adminPassword == '';
+
 User sampleUser({String email = 'ada@exemple.fr'}) => User(
       firstName: 'Ada',
       lastName: 'Lovelace',
@@ -86,6 +92,71 @@ void main() {
     });
   });
 
+  group('Administration', () {
+    test("l'admin se connecte avec son mot de passe", () async {
+      final repo = await UserRepository.open();
+      final admin = await repo.login('admin', adminPassword);
+      expect(admin, isNotNull);
+      expect(repo.isAdmin(admin!), isTrue);
+      expect(await repo.login('admin', '${adminPassword}x'), isNull);
+    });
+
+    test("le compte admin n'apparaît pas et ne peut pas être supprimé",
+        () async {
+      final repo = await UserRepository.open();
+      expect(repo.allUsers(), isEmpty);
+      expect(await repo.deleteUser('admin'), isFalse);
+      expect(await repo.login('admin', adminPassword), isNotNull);
+    });
+
+    test('supprime un compte et sa session', () async {
+      final repo = await UserRepository.open();
+      await repo.register(sampleUser(), 'motdepasse1');
+      await repo.register(sampleUser(email: 'bob@exemple.fr'), 'motdepasse1');
+
+      expect(await repo.deleteUser('bob@exemple.fr'), isTrue);
+      expect(repo.allUsers().map((u) => u.email), ['ada@exemple.fr']);
+      expect(await repo.login('bob@exemple.fr', 'motdepasse1'), isNull);
+
+      // Supprimer le compte connecté doit fermer sa session.
+      await repo.login('ada@exemple.fr', 'motdepasse1');
+      await repo.deleteUser('ada@exemple.fr');
+      expect(repo.currentUser(), isNull);
+    });
+
+    test('supprime tous les comptes sauf admin', () async {
+      final repo = await UserRepository.open();
+      await repo.register(sampleUser(), 'motdepasse1');
+      await repo.register(sampleUser(email: 'bob@exemple.fr'), 'motdepasse1');
+
+      expect(await repo.deleteAllUsers(), 2);
+      expect(repo.allUsers(), isEmpty);
+      expect(await repo.login('admin', adminPassword), isNotNull);
+    });
+
+    testWidgets("l'admin voit les comptes et peut en supprimer un",
+        (tester) async {
+      final repo = await UserRepository.open();
+      await repo.register(sampleUser(), 'motdepasse1');
+      await repo.login('admin', adminPassword);
+
+      await tester.pumpWidget(MyApp(userRepository: repo));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Administration'), findsOneWidget);
+      expect(find.text('Ada Lovelace'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Supprimer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Supprimer'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ada Lovelace'), findsNothing);
+      expect(find.text('Aucun compte utilisateur'), findsOneWidget);
+      expect(repo.allUsers(), isEmpty);
+    });
+  }, skip: skipAdmin);
+
   group('Interface', () {
     testWidgets("l'accueil affiche les deux boutons", (tester) async {
       final repo = await UserRepository.open();
@@ -137,7 +208,8 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.enterText(
-          find.widgetWithText(TextFormField, 'Email'), 'inconnu@exemple.fr');
+          find.widgetWithText(TextFormField, 'Email ou identifiant'),
+          'inconnu@exemple.fr');
       await tester.enterText(
           find.widgetWithText(TextFormField, 'Mot de passe'), 'motdepasse1');
       await tester.tap(find.widgetWithText(FilledButton, 'Se connecter'));
@@ -145,5 +217,24 @@ void main() {
 
       expect(find.text('Email ou mot de passe incorrect'), findsOneWidget);
     });
+
+    testWidgets("la connexion avec admin ouvre l'administration",
+        (tester) async {
+      final repo = await UserRepository.open();
+      await tester.pumpWidget(MyApp(userRepository: repo));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Se connecter'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Email ou identifiant'), 'admin');
+      await tester.enterText(
+          find.widgetWithText(TextFormField, 'Mot de passe'), adminPassword);
+      await tester.tap(find.widgetWithText(FilledButton, 'Se connecter'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Administration'), findsOneWidget);
+    }, skip: skipAdmin);
   });
 }

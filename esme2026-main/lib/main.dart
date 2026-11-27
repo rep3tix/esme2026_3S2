@@ -1,4 +1,5 @@
 import 'package:esme26/data/repositories/user_repository.dart';
+import 'package:esme26/ui/widgets/admin_dashboard_widget.dart';
 import 'package:esme26/ui/widgets/login_form_widget.dart';
 import 'package:esme26/ui/widgets/onboarding_form_widget.dart';
 import 'package:esme26/ui/widgets/welcome_widget.dart';
@@ -132,6 +133,36 @@ class _MyHomePageState extends State<MyHomePage> {
       );
     }
 
+    final repository = widget.userRepository;
+
+    // ----- Interface administrateur -----
+    if (repository.isAdmin(user!)) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Administration'),
+          actions: [
+            IconButton(
+              tooltip: 'Se déconnecter',
+              icon: const Icon(Icons.logout),
+              onPressed: _logout,
+            ),
+          ],
+        ),
+        body: AdminDashboardWidget(
+          users: repository.allUsers(),
+          onDeleteUser: (deletedUser) async {
+            await repository.deleteUser(deletedUser.email);
+            setState(() {});
+          },
+          onDeleteAllUsers: () async {
+            await repository.deleteAllUsers();
+            setState(() {});
+          },
+        ),
+      );
+    }
+
+    // ----- Interface utilisateur (à construire) -----
     return Scaffold(
       appBar: AppBar(
         title: const Text(appName),
