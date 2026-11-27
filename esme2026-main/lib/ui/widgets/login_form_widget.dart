@@ -24,7 +24,9 @@ class _LoginFormWidgetState extends State<LoginFormWidget> {
   }
 
   String? _validateEmail(String? value) {
-    if (value == null || value.trim().isEmpty) return 'Email obligatoire';
+    if (value == null || value.trim().isEmpty) return 'Identifiant obligatoire';
+    // L'administrateur se connecte avec un identifiant, pas un email.
+    if (value.trim().toLowerCase() == 'admin') return null;
     final emailRegex = RegExp(r'^[\w.+-]+@[\w-]+\.[\w.-]+$');
     if (!emailRegex.hasMatch(value.trim())) return 'Email invalide';
     return null;
@@ -61,14 +63,14 @@ class _LoginFormWidgetState extends State<LoginFormWidget> {
           TextFormField(
             controller: emailController,
             decoration: const InputDecoration(
-              labelText: 'Email',
+              labelText: 'Email ou identifiant',
               prefixIcon: Icon(Icons.alternate_email),
               border: OutlineInputBorder(),
               filled: true,
             ),
             keyboardType: TextInputType.emailAddress,
             textInputAction: TextInputAction.next,
-            autofillHints: const [AutofillHints.email],
+            autofillHints: const [AutofillHints.username],
             validator: _validateEmail,
           ),
           const SizedBox(height: 12),
