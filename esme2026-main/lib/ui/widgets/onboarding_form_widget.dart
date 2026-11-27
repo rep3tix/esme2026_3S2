@@ -3,7 +3,7 @@ import 'package:esme26/data/models/user.dart';
 import 'package:flutter/material.dart';
 
 class OnboardingFormWidget extends StatefulWidget {
-  final Function(User) userCallback;
+  final Function(User user, String password) userCallback;
   const OnboardingFormWidget({super.key, required this.userCallback});
 
   @override
@@ -21,6 +21,10 @@ class _OnboardingFormWidgetState extends State<OnboardingFormWidget> {
   TextEditingController cityController = TextEditingController();
   TextEditingController postalCodeController = TextEditingController();
   TextEditingController countryController = TextEditingController();
+  TextEditingController passwordController = TextEditingController();
+  TextEditingController confirmPasswordController = TextEditingController();
+
+  bool _obscurePassword = true;
 
   // Date choisie dans le sélecteur (le controller ne sert qu'à l'affichage).
   DateTime? _birthDate;
@@ -35,6 +39,8 @@ class _OnboardingFormWidgetState extends State<OnboardingFormWidget> {
     cityController.dispose();
     postalCodeController.dispose();
     countryController.dispose();
+    passwordController.dispose();
+    confirmPasswordController.dispose();
     super.dispose();
   }
 
@@ -109,6 +115,20 @@ class _OnboardingFormWidgetState extends State<OnboardingFormWidget> {
     return null;
   }
 
+  String? _validatePassword(String? value) {
+    if (value == null || value.isEmpty) return 'Mot de passe obligatoire';
+    if (value.length < 8) return '8 caractères minimum';
+    if (!RegExp(r'[0-9]').hasMatch(value)) return 'Au moins un chiffre';
+    return null;
+  }
+
+  String? _validateConfirmPassword(String? value) {
+    if (value != passwordController.text) {
+      return 'Les mots de passe ne correspondent pas';
+    }
+    return null;
+  }
+
   // ---------- Envoi ----------
 
   void _submit() {
@@ -132,7 +152,7 @@ class _OnboardingFormWidgetState extends State<OnboardingFormWidget> {
       email: emailController.text.trim(),
       adress: adress,
       birthDateInMillisFromEpoch: _birthDate!.millisecondsSinceEpoch,
-    ));
+    ), passwordController.text);
   }
 
   // ---------- UI ----------
@@ -185,8 +205,6 @@ class _OnboardingFormWidgetState extends State<OnboardingFormWidget> {
         shrinkWrap: true,
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Créer votre compte', style: theme.textTheme.headlineSmall),
-          const SizedBox(height: 4),
           Text(
             'Renseignez vos informations pour accéder à l\'application.',
             style: theme.textTheme.bodyMedium?.copyWith(
@@ -239,6 +257,35 @@ class _OnboardingFormWidgetState extends State<OnboardingFormWidget> {
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
               validator: _validateEmail,
+            ),
+          ]),
+
+          _section('Sécurité', Icons.lock_outline, [
+            TextFormField(
+              controller: passwordController,
+              obscureText: _obscurePassword,
+              decoration: _decoration('Mot de passe', Icons.password).copyWith(
+                helperText: '8 caractères minimum, dont un chiffre',
+                suffixIcon: IconButton(
+                  tooltip: _obscurePassword ? 'Afficher' : 'Masquer',
+                  icon: Icon(_obscurePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined),
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                ),
+              ),
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.newPassword],
+              validator: _validatePassword,
+            ),
+            TextFormField(
+              controller: confirmPasswordController,
+              obscureText: _obscurePassword,
+              decoration: _decoration(
+                  'Confirmer le mot de passe', Icons.password),
+              textInputAction: TextInputAction.next,
+              validator: _validateConfirmPassword,
             ),
           ]),
 

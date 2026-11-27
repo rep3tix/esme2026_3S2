@@ -10,4 +10,18 @@ class Adress {
     required this.postalCode,
     required this.country,
   });
+
+  Map<String, dynamic> toJson() => {
+        'street': street,
+        'city': city,
+        'postalCode': postalCode,
+        'country': country,
+      };
+
+  factory Adress.fromJson(Map<String, dynamic> json) => Adress(
+        street: json['street'] as String,
+        city: json['city'] as String,
+        postalCode: json['postalCode'] as String,
+        country: json['country'] as String,
+      );
 }
