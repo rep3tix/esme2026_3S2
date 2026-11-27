@@ -1,4 +1,11 @@
+import 'dart:convert';
 import 'dart:math';
+
+import 'package:esme26/data/models/camera_detection.dart';
+import 'package:esme26/data/services/pi_camera_client.dart';
+import 'package:esme26/ui/widgets/camera_widget.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 import 'package:esme26/data/models/adress.dart';
 import 'package:esme26/data/models/detection.dart';
@@ -273,6 +280,111 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('Radar Nord'), findsOneWidget);
       sim.dispose();
+    });
+  });
+
+  group('Caméra Raspberry Pi', () {
+    const detectionsJson = {
+      'timestamp': 1764240000.12,
+      'frame': {'width': 1280, 'height': 720},
+      'fps': 14.8,
+      'model': 'drone.pt',
+      'detections': [
+        {
+          'label': 'drone',
+          'confidence': 0.91,
+          'box': {'x': 0.42, 'y': 0.31, 'w': 0.08, 'h': 0.06},
+        },
+      ],
+    };
+
+    MockClient fakePi({bool fail = false}) => MockClient((request) async {
+          if (fail) return http.Response('panne', 500);
+          if (request.url.path == '/snapshot.jpg') {
+            return http.Response.bytes([0xFF, 0xD8, 0xFF, 0xD9], 200);
+          }
+          return http.Response(jsonEncode(detectionsJson), 200);
+        });
+
+    test("transforme l'adresse saisie en URL", () {
+      expect(PiCameraClient.parseAddress('192.168.1.42:8000').toString(),
+          'http://192.168.1.42:8000');
+      expect(PiCameraClient.parseAddress(' http://pi.local:8000/ ')?.host,
+          'pi.local');
+      expect(PiCameraClient.parseAddress(''), isNull);
+      expect(PiCameraClient.parseAddress('ftp://192.168.1.42'), isNull);
+    });
+
+    test('lit le JSON des détections', () {
+      final r = CameraDetectionsResponse.fromJson(detectionsJson);
+      expect(r.detections.single.label, 'drone');
+      expect(r.detections.single.box.left, closeTo(0.42, 1e-9));
+      expect(r.detections.single.box.width, closeTo(0.08, 1e-9));
+      expect(r.frameSize?.width, 1280);
+      expect(r.fps, 14.8);
+    });
+
+    test("récupère l'image et les détections", () async {
+      final client = PiCameraClient(
+          baseUrl: Uri.parse('http://192.168.1.42:8000'), client: fakePi());
+      await client.poll();
+      expect(client.state, CameraConnection.connected);
+      expect(client.image, isNotNull);
+      expect(client.detections, hasLength(1));
+      expect(client.model, 'drone.pt');
+      client.dispose();
+    });
+
+    test('signale une Pi en panne', () async {
+      final client = PiCameraClient(
+          baseUrl: Uri.parse('http://192.168.1.42:8000'),
+          client: fakePi(fail: true));
+      await client.poll();
+      expect(client.state, CameraConnection.error);
+      expect(client.errorMessage, contains('500'));
+      client.dispose();
+    });
+
+    testWidgets("sans adresse, l'écran demande de configurer la caméra",
+        (tester) async {
+      String? saved;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: CameraWidget(address: null, onAddressChanged: (a) => saved = a),
+        ),
+      ));
+
+      expect(find.text('Caméra non configurée'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '192.168.1.42:8000');
+      await tester.tap(find.text('Se connecter à la caméra'));
+      await tester.pump();
+      expect(saved, 'http://192.168.1.42:8000');
+    });
+
+    testWidgets('affiche le direct et les drones détectés', (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: CameraWidget(
+            address: 'http://192.168.1.42:8000',
+            onAddressChanged: (_) {},
+            clientBuilder: (uri) => PiCameraClient(
+              baseUrl: uri,
+              client: fakePi(),
+              interval: const Duration(days: 1),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('EN DIRECT'), findsOneWidget);
+      expect(find.text('1 objet(s) détecté(s) par la caméra'), findsOneWidget);
+      expect(find.text('91 %'), findsOneWidget);
     });
   });
 

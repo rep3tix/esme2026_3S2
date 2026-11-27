@@ -1,3 +1,4 @@
+import 'package:esme26/data/repositories/camera_settings_repository.dart';
 import 'package:esme26/data/repositories/user_repository.dart';
 import 'package:esme26/ui/widgets/admin_dashboard_widget.dart';
 import 'package:esme26/ui/widgets/login_form_widget.dart';
@@ -15,12 +16,21 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Ouverture de la base clé-valeur avant de lancer l'interface.
   final userRepository = await UserRepository.open();
-  runApp(MyApp(userRepository: userRepository));
+  final cameraSettings = await CameraSettingsRepository.open();
+  runApp(MyApp(
+    userRepository: userRepository,
+    cameraSettings: cameraSettings,
+  ));
 }
 
 class MyApp extends StatelessWidget {
   final UserRepository userRepository;
-  const MyApp({super.key, required this.userRepository});
+  final CameraSettingsRepository? cameraSettings;
+  const MyApp({
+    super.key,
+    required this.userRepository,
+    this.cameraSettings,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -54,14 +64,22 @@ class MyApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      home: MyHomePage(userRepository: userRepository),
+      home: MyHomePage(
+        userRepository: userRepository,
+        cameraSettings: cameraSettings,
+      ),
     );
   }
 }
 
 class MyHomePage extends StatefulWidget {
   final UserRepository userRepository;
-  const MyHomePage({super.key, required this.userRepository});
+  final CameraSettingsRepository? cameraSettings;
+  const MyHomePage({
+    super.key,
+    required this.userRepository,
+    this.cameraSettings,
+  });
 
   @override
   State<MyHomePage> createState() => _MyHomePageState();
@@ -164,6 +182,10 @@ class _MyHomePageState extends State<MyHomePage> {
     }
 
     // ----- Interface opérateur -----
-    return OperatorHomeWidget(user: user!, onLogout: _logout);
+    return OperatorHomeWidget(
+      user: user!,
+      onLogout: _logout,
+      cameraSettings: widget.cameraSettings,
+    );
   }
 }

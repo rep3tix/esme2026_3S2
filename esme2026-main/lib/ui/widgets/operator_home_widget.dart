@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:esme26/data/models/detection.dart';
 import 'package:esme26/data/models/user.dart';
+import 'package:esme26/data/repositories/camera_settings_repository.dart';
 import 'package:esme26/data/services/drone_simulator.dart';
+import 'package:esme26/ui/widgets/camera_widget.dart';
 import 'package:esme26/ui/widgets/dashboard_widget.dart';
 import 'package:esme26/ui/widgets/detection_common.dart';
 import 'package:esme26/ui/widgets/detections_widget.dart';
@@ -18,11 +20,16 @@ class OperatorHomeWidget extends StatefulWidget {
   /// Source des détections. Si null, un simulateur est créé.
   final DroneSimulator? simulator;
 
+  /// Où enregistrer l'adresse de la Raspberry Pi. Si null, elle n'est
+  /// gardée que pendant la session.
+  final CameraSettingsRepository? cameraSettings;
+
   const OperatorHomeWidget({
     super.key,
     required this.user,
     required this.onLogout,
     this.simulator,
+    this.cameraSettings,
   });
 
   @override
@@ -30,17 +37,31 @@ class OperatorHomeWidget extends StatefulWidget {
 }
 
 class _OperatorHomeWidgetState extends State<OperatorHomeWidget> {
-  static const _titles = ['Tableau de bord', 'Radar', 'Détections', 'Capteurs'];
+  static const _titles = [
+    'Tableau de bord',
+    'Radar',
+    'Caméra',
+    'Détections',
+    'Capteurs',
+  ];
+  static const _detectionsTab = 3;
 
   late final DroneSimulator _simulator = widget.simulator ?? DroneSimulator();
   late final StreamSubscription<Detection> _subscription;
   int _tab = 0;
+  String? _cameraAddress;
 
   @override
   void initState() {
     super.initState();
+    _cameraAddress = widget.cameraSettings?.address;
     _subscription = _simulator.newDetections.listen(_onNewDetection);
     _simulator.start();
+  }
+
+  Future<void> _setCameraAddress(String address) async {
+    setState(() => _cameraAddress = address);
+    await widget.cameraSettings?.setAddress(address);
   }
 
   @override
@@ -108,13 +129,17 @@ class _OperatorHomeWidgetState extends State<OperatorHomeWidget> {
           onlineSensors: sim.onlineSensorCount,
           totalSensors: sim.sensors.length,
           onOpenDetection: _openDetection,
-          onShowAllDetections: () => setState(() => _tab = 2),
+          onShowAllDetections: () => setState(() => _tab = _detectionsTab),
         ),
       1 => RadarWidget(
           detections: sim.activeDetections,
           onOpenDetection: _openDetection,
         ),
-      2 => DetectionsWidget(
+      2 => CameraWidget(
+          address: _cameraAddress,
+          onAddressChanged: _setCameraAddress,
+        ),
+      3 => DetectionsWidget(
           detections: sim.detections,
           onOpenDetection: _openDetection,
         ),
@@ -170,6 +195,11 @@ class _OperatorHomeWidgetState extends State<OperatorHomeWidget> {
               const NavigationDestination(
                 icon: Icon(Icons.radar),
                 label: 'Radar',
+              ),
+              const NavigationDestination(
+                icon: Icon(Icons.videocam_outlined),
+                selectedIcon: Icon(Icons.videocam),
+                label: 'Caméra',
               ),
               NavigationDestination(
                 icon: Badge(
